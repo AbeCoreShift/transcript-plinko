@@ -1,0 +1,95 @@
+Project: Upgrade keyword extractor confidence scoring
+Tech context: Node 20 + Express + EJS
+Files to modify: extractors/simple.mjs (only)
+Do not change: Routes, views, data loading, llm.mjs, or UI behavior
+
+Background (problem):
+Current simple extractor behaves almost binary (“found something” → 0.15, else 0). We need a graded score so transcripts can earn a range of confidences, while staying fast and keyword-based.
+
+Goals
+
+Implement graded confidence scoring with a 0.00–0.60 cap (non-binary).
+
+Keep using keywords from main question + intent + sub-questions.
+
+Preserve output shape: { code, question, answer, evidence_snippets, confidence }.
+
+Maintain performance for 500+ questions.
+
+Confidence scoring (simple extractor) — implement exactly:
+
+Base: +0.10
+
+Evidence snippets: +0.05 each (up to 3) → +0.15 max
+
+Primary keyword coverage (from main question): coverage × 0.15
+
+Intent keyword coverage: coverage × 0.07
+
+Sub-question keyword coverage: coverage × 0.05
+
+Proximity/phrase match (≥2 primary keywords in the same sentence or adjacent): +0.05
+
+Numeric specificity (dates, %, NZ$, counts): +0.03
+
+Directness markers (“we do / we will / our policy is / baseline is”, “currently”, “as of”): +0.03
+
+Negation penalty if evidence contradicts intent (“don’t”, “no”, “not”, “without” near the match): −0.08
+
+Clamp to 0.00–0.60, round to 3 decimals
+
+Feature inputs the score relies on (compute per question):
+
+evidence_count = number of evidence sentences (cap at 3; each trimmed to ~220 chars)
+
+primary_coverage = matched_primary_keywords / total_primary_keywords (0..1)
+
+intent_coverage = matched_intent_keywords / total_intent_keywords (0..1)
+
+subq_coverage = matched_subq_keywords / total_subq_keywords (0..1)
+
+prox_phrase_match = true if ≥2 primary keywords occur in the same sentence (or immediate adjacency)
+
+numeric_specific = true if numbers, %, NZ$, or years appear in evidence
+
+directness_markers = true if sentence includes phrases like “we do/will/have”, “our policy/target/baseline is”, “currently”, “as of”, “baseline”
+
+negation_nearby = true if “no/not/don’t/without” appears near a matched clause
+
+Answer text rules (keep current API):
+
+If evidence exists → set answer to (auto-draft, direct) when primary_coverage ≥ 0.5 or prox_phrase_match is true; otherwise (auto-draft, related).
+
+If no evidence → answer = null.
+
+Keyword sourcing (unchanged in spirit, ensure it’s applied):
+
+Primary keywords: from main question (cap ~12)
+
+Intent keywords: from intent (cap ~10)
+
+Sub-question keywords: from sub-questions combined (cap ~10)
+
+Normalize: lowercase, dedupe, length ≥5, drop common English stopwords.
+
+Sentence splitting: punctuation and newlines.
+
+Performance & integrity:
+
+No new dependencies.
+
+Must handle large transcripts + 500+ questions efficiently.
+
+Keep /extract response shape exactly as-is; UI (results.ejs) should not require changes.
+
+Acceptance criteria:
+
+Results show a spread of confidences (e.g., 0.12, 0.27, 0.43, up to 0.60), not just 0/0.15.
+
+Up to 3 evidence snippets per question when found.
+
+Graded scores reflect coverage, proximity, numeric/directness signals, and negation penalty.
+
+(auto-draft, direct|related) labeling works per rules above.
+
+Existing routes and JSON export continue to function unchanged.

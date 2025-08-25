@@ -1,0 +1,143 @@
+Project: Upgrade extraction to context + intent understanding with cross-call reasoning
+Tech context: Node 20 + Express + EJS
+Existing files:
+
+extractors/simple.mjs (keyword baseline)
+
+extractors/llm.mjs (AI path via llm_providers/openai.mjs)
+
+data/questions_by_code.json / questions_nested.json
+
+New/modified files (no code yet, just create/adjust):
+
+Modify: extractors/llm.mjs
+
+Modify (light): extractors/simple.mjs (keep as fallback; no behavioral change needed)
+
+Modify: llm_providers/openai.mjs (expose embedding + chat completion helpers)
+
+Add: nlp/vector.mjs (embedding + semantic search utilities)
+
+Add: nlp/aggregation.mjs (cross-call aggregation & dedup logic)
+
+Goals
+Semantic understanding: Use embeddings to find the most relevant transcript passages for each question using question + intent + sub-questions as the search query.
+
+LLM reasoning: Prompt the LLM with (a) the question, (b) its intent, (c) top-K evidence snippets from all three calls, and (d) instructions to decide answered/not answered/partially answered with a concise answer.
+
+Cross-call aggregation: Track which call(s) answered each question and merge partial answers across calls.
+
+Scoring: Produce a multi-factor confidence 0.0–1.0 based on LLM signals + evidence quality, not keyword hits.
+
+Back-compat: Keep existing fields, additive new fields allowed.
+
+Pipeline (implement exactly)
+Ingestion & chunking (per uploaded call):
+
+Split transcripts into ~120–220 token chunks with sentence boundaries; store per-call metadata (call_id: Discovery/Sales/Onboarding).
+
+Embedding (once per run):
+
+Compute embeddings for all chunks; cache in memory for the session.
+
+Query building (per question):
+
+Compose a query text = question + intent + sub-questions (concise).
+
+Semantic retrieval (hybrid):
+
+Use cosine similarity to retrieve top-K (e.g., 6–8) chunks across all calls for that query.
+
+Optional light keyword boost if ties.
+
+LLM reasoning pass (per question):
+
+Provide the LLM: the question, its intent, sub-questions, and the retrieved snippets with call_id & timestamps.
+
+Ask it to decide:
+
+answered_status: "direct" | "partial" | "not_answered"
+
+answer: ≤2 sentences, grounded in provided snippets only
+
+evidence_spans: array of {call_id, timestamp, snippet} (1–3)
+
+confidence: 0.0–1.0 considering intent alignment, specificity, and evidence strength
+
+Aggregation (post-pass):
+
+If multiple snippets across calls contribute, mark answered_in_calls: e.g., ["Discovery","Sales"].
+
+If multiple partials exist, merge to one concise answer.
+
+Output (additive fields):
+
+Keep existing: { code, question, answer, evidence_snippets, confidence }
+
+Add:
+
+answered_status (direct/partial/not_answered)
+
+answered_in_calls (array of call_ids)
+
+intent_used (short string echoing the intent that guided the match)
+
+LLM Prompting Requirements (behavioral, no code)
+System guidance: “You are mapping transcript evidence to diagnostic questions. Prioritise the intent of each question. Only use provided snippets.”
+
+User content:
+
+The question text
+
+The intent (why the question exists)
+
+The sub-questions (bullet list)
+
+The top-K evidence snippets labeled like: [Sales 00:37] …, [Onboarding 01:12] …
+
+Instructions:
+
+Decide if the question is answered (direct vs partial) or not answered.
+
+Provide a concise answer (≤2 sentences) using only supplied evidence; no hallucinations.
+
+Return JSON with fields listed above.
+
+Consider specificity (numbers, dates, $, policies), intent alignment, clarity/directness.
+
+Confidence Mapping (LLM → numeric)
+Evidence strength & intent relevance: 0.0–0.4
+
+Directness (does the answer explicitly address the purpose?): 0.0–0.3
+
+Specificity (numbers/percent/$$/dates/policies): 0.0–0.3
+
+Sum to 0.0–1.0; round to 3 decimals. (Keep your existing color bands in UI.)
+
+Cross-Call Rules
+If one call is direct and another partial, choose direct; union the evidence.
+
+If only partials across calls: mark partial, merge answers succinctly.
+
+If conflicting info: prefer latest call (Onboarding > Sales > Discovery) unless evidence strength clearly favors earlier. Include a brief note in answer resolving the conflict.
+
+Performance & Fallback
+Cache embeddings for the session; reuse across questions.
+
+If no API key or LLM errors, fall back to current simple.mjs path unchanged.
+
+Ensure the pipeline works with 500+ questions and up to 10 transcript files (as your UI supports).
+
+Acceptance Criteria
+For each question, the app returns answered_status as direct/partial/not_answered.
+
+answered_in_calls correctly lists which call(s) supplied evidence.
+
+confidence spans a range (e.g., 0.22, 0.51, 0.83) reflecting intent alignment and specificity—not keyword hits.
+
+Answers use only provided snippets; no hallucinated facts.
+
+Existing UI continues to render; new fields appear in the JSON export and can be optionally surfaced in the table later.
+
+When a question has no relevant snippets, it’s marked not_answered with confidence ≤ 0.20.
+

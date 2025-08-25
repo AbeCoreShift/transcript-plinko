@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Transcript → Answers (Plinko-style)</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f7fa;
+            color: #2d3748;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        h1 {
+            color: #1a202c;
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            color: #718096;
+            font-size: 1.1rem;
+        }
+        
+        .alert {
+            background: #fed7d7;
+            border: 1px solid #feb2b2;
+            color: #c53030;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 24px;
+        }
+        
+        .alert-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        
+        .status-card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+        
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .status-icon {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+        }
+        
+        .status-icon.success {
+            background: #38a169;
+        }
+        
+        .status-icon.warning {
+            background: #d69e2e;
+        }
+        
+        .form-card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            margin-bottom: 24px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 8px;
+        }
+        
+        textarea, input[type="file"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e0;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+            transition: border-color 0.2s;
+        }
+        
+        textarea {
+            min-height: 200px;
+            resize: vertical;
+        }
+        
+        textarea:focus, input[type="file"]:focus {
+            outline: none;
+            border-color: #3182ce;
+            box-shadow: 0 0 0 3px rgba(49, 130, 206, 0.1);
+        }
+        
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+        }
+        
+        .submit-btn {
+            background: #3182ce;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            width: 100%;
+        }
+        
+        .submit-btn:hover {
+            background: #2c5aa0;
+        }
+        
+        .submit-btn:disabled {
+            background: #a0aec0;
+            cursor: not-allowed;
+        }
+        
+        .info-card {
+            background: #ebf8ff;
+            border: 1px solid #bee3f8;
+            border-radius: 12px;
+            padding: 20px;
+        }
+        
+        .info-title {
+            color: #2b6cb0;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+        
+        .info-steps {
+            color: #2c5aa0;
+            margin-left: 20px;
+        }
+        
+        .error-message {
+            background: #fed7d7;
+            border: 1px solid #feb2b2;
+            color: #c53030;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 16px;
+        }
+        
+        .help-text {
+            color: #718096;
+            font-size: 14px;
+            margin-top: 4px;
+        }
+        
+        .file-list {
+            margin-top: 8px;
+        }
+        
+        .file-item {
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 8px 12px;
+            margin-bottom: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+        }
+        
+        .file-name {
+            color: #2d3748;
+        }
+        
+        .file-size {
+            color: #718096;
+            font-size: 12px;
+        }
+        
+        .file-remove {
+            background: #fed7d7;
+            color: #c53030;
+            border: none;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        
+        .file-remove:hover {
+            background: #feb2b2;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Transcript → Answers</h1>
+            <p class="subtitle">Plinko-style question extraction from call transcripts</p>
+        </div>
+        
+        <!-- System Status -->
+        <div class="status-card">
+            <h3>System Status</h3>
+            <div class="status-grid">
+                <div class="status-item">
+                    <div class="status-icon <%= questionsValid ? 'success' : 'warning' %>"></div>
+                    <span>Questions: <%= questionsValid ? questionCount + ' loaded' : 'Not loaded' %></span>
+                </div>
+                <div class="status-item">
+                    <div class="status-icon <%= process.env.OPENAI_API_KEY ? 'success' : 'warning' %>"></div>
+                    <span>LLM: <%= process.env.OPENAI_API_KEY ? 'Available' : 'Not configured' %></span>
+                </div>
+            </div>
+        </div>
+        
+        <% if (!questionsValid) { %>
+        <div class="alert">
+            <div class="alert-title">⚠ Questions Not Loaded</div>
+            <p>The diagnostic questions are not available. Please run the CSV converter first:</p>
+            <br>
+            <code>npm run convert</code>
+            <br><br>
+            <p>Or manually: <code>node scripts/convert_questions.mjs "your-csv-file.csv"</code></p>
+        </div>
+        <% } %>
+        
+        <% if (typeof error !== 'undefined' && error) { %>
+        <div class="error-message">
+            <strong>Error:</strong> <%= error %>
+        </div>
+        <% } %>
+        
+        <!-- Main Form -->
+        <div class="form-card">
+            <form action="/extract" method="POST" enctype="multipart/form-data" id="extractForm">
+                <div class="form-group">
+                    <label for="transcript_text">Paste Transcript Text</label>
+                    <textarea 
+                        name="transcript_text" 
+                        id="transcript_text" 
+                        placeholder="Paste your call transcript here... (Discovery, Sales, or Onboarding calls)"
+                    ></textarea>
+                    <p class="help-text">Paste transcript content directly into this field</p>
+                </div>
+                
+                <div class="form-group">
+                    <label for="transcript_files">Or Upload .txt Files</label>
+                    <input type="file" name="transcript_files" id="transcript_files" accept=".txt" multiple>
+                    <p class="help-text">Upload multiple .txt files (max 1MB each). Content will be combined with pasted text.</p>
+                    <div id="file-list" class="file-list"></div>
+                </div>
+                
+                <div class="form-group">
+                    <div class="checkbox-group">
+                        <input type="checkbox" name="use_llm" id="use_llm" <%= process.env.OPENAI_API_KEY ? '' : 'disabled' %>>
+                        <label for="use_llm">Use LLM Extractor (AI-powered analysis)</label>
+                    </div>
+                    <p class="help-text">
+                        <%= process.env.OPENAI_API_KEY 
+                            ? 'Uses OpenAI GPT-4o for intelligent analysis. Falls back to keyword matching if unchecked.' 
+                            : 'Requires OPENAI_API_KEY environment variable. Will use keyword matching instead.' %>
+                    </p>
+                </div>
+                
+                <button type="submit" class="submit-btn" <%= !questionsValid ? 'disabled' : '' %>>
+                    🚀 Extract Answers
+                </button>
+            </form>
+        </div>
+        
+        <!-- How It Works -->
+        <div class="info-card">
+            <div class="info-title">How It Works</div>
+            <ol class="info-steps">
+                <li>Loads predefined diagnostic questions from JSON data</li>
+                <li>Processes your transcript using simple keyword matching or AI analysis</li>
+                <li>Returns a comprehensive table with extracted answers and confidence scores</li>
+                <li>Provides downloadable JSON for further processing</li>
+            </ol>
+        </div>
+    </div>
+    
+    <script>
+        // Form validation
+        document.getElementById('extractForm').addEventListener('submit', function(e) {
+            const textArea = document.getElementById('transcript_text');
+            const fileInput = document.getElementById('transcript_files');
+            
+            if (!textArea.value.trim() && !fileInput.files.length) {
+                e.preventDefault();
+                alert('Please provide transcript text by pasting or uploading files.');
+                return false;
+            }
+            
+            // Show loading state
+            const submitBtn = document.querySelector('.submit-btn');
+            submitBtn.textContent = '⏳ Processing...';
+            submitBtn.disabled = true;
+        });
+        
+        // Multiple file handling
+        document.getElementById('transcript_files').addEventListener('change', function(e) {
+            const files = Array.from(e.target.files);
+            const fileList = document.getElementById('file-list');
+            
+            // Clear previous file list
+            fileList.innerHTML = '';
+            
+            // Validate and display files
+            const validFiles = [];
+            for (const file of files) {
+                if (file.size > 1024 * 1024) {
+                    alert(`File "${file.name}" is too large (max 1MB). It will be skipped.`);
+                    continue;
+                }
+                
+                if (!file.name.endsWith('.txt') && file.type !== 'text/plain') {
+                    alert(`File "${file.name}" is not a .txt file. It will be skipped.`);
+                    continue;
+                }
+                
+                validFiles.push(file);
+                
+                // Create file item
+                const fileItem = document.createElement('div');
+                fileItem.className = 'file-item';
+                fileItem.innerHTML = `
+                    <div>
+                        <span class="file-name">${file.name}</span>
+                        <span class="file-size">(${Math.round(file.size / 1024)}KB)</span>
+                    </div>
+                    <button type="button" class="file-remove" onclick="removeFile('${file.name}')">Remove</button>
+                `;
+                fileList.appendChild(fileItem);
+            }
+            
+            // Update the file input to only include valid files
+            if (validFiles.length !== files.length) {
+                const dataTransfer = new DataTransfer();
+                validFiles.forEach(file => dataTransfer.items.add(file));
+                e.target.files = dataTransfer.files;
+            }
+            
+            if (validFiles.length === 0) {
+                fileList.innerHTML = '<div class="help-text">No valid files selected</div>';
+            }
+        });
+        
+        // Remove file function
+        function removeFile(fileName) {
+            const fileInput = document.getElementById('transcript_files');
+            const files = Array.from(fileInput.files).filter(f => f.name !== fileName);
+            
+            const dataTransfer = new DataTransfer();
+            files.forEach(file => dataTransfer.items.add(file));
+            fileInput.files = dataTransfer.files;
+            
+            // Trigger change event to update display
+            fileInput.dispatchEvent(new Event('change'));
+        }
+    </script>
+</body>
+</html>

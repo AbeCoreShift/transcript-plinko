@@ -1,0 +1,160 @@
+{
+  "global": {
+    "description": "Global 10-100 grading bands with plain-English criteria",
+    "bands": {
+      "90-100": {
+        "name": "Exceptional",
+        "criteria": {
+          "directness": "Question answered explicitly with clear, unambiguous statements",
+          "specificity": "Concrete numbers, percentages, dollar amounts, dates, or named policies/tools",
+          "evidence_strength": "Multiple supporting examples or detailed explanations",
+          "repeatability": "Consistent processes described with clear steps or cadence"
+        },
+        "requires_all": ["directness", "specificity"],
+        "requires_any": ["evidence_strength", "repeatability"]
+      },
+      "80-89": {
+        "name": "Strong",
+        "criteria": {
+          "directness": "Question clearly addressed with minimal ambiguity",
+          "specificity": "Some concrete details (timeframes, rough numbers, process names)",
+          "evidence_strength": "Good supporting context or examples",
+          "repeatability": "Process mentioned with some structure details"
+        },
+        "requires_all": ["directness"],
+        "requires_any": ["specificity", "evidence_strength"]
+      },
+      "70-79": {
+        "name": "Good",
+        "criteria": {
+          "directness": "Question addressed but may require some inference",
+          "specificity": "General details provided (frequency words, ballpark estimates)",
+          "evidence_strength": "Basic supporting information",
+          "repeatability": "Process exists but limited detail on structure"
+        },
+        "requires_all": ["directness"],
+        "requires_any": ["specificity", "evidence_strength", "repeatability"]
+      },
+      "60-69": {
+        "name": "Adequate",
+        "criteria": {
+          "directness": "Partial answer to question with reasonable inference",
+          "specificity": "Vague but relevant details mentioned",
+          "evidence_strength": "Some context provided",
+          "repeatability": "Ad-hoc or informal process mentioned"
+        },
+        "requires_any": ["directness", "specificity", "evidence_strength"]
+      },
+      "50-59": {
+        "name": "Weak",
+        "criteria": {
+          "directness": "Tangentially related to question",
+          "specificity": "Very general statements",
+          "evidence_strength": "Minimal supporting information",
+          "repeatability": "Unclear or inconsistent process"
+        },
+        "requires_any": ["directness", "specificity"]
+      },
+      "40-49": {
+        "name": "Poor",
+        "criteria": {
+          "directness": "Indirect relevance to question",
+          "specificity": "Vague references only",
+          "evidence_strength": "Little to no supporting detail"
+        },
+        "requires_any": ["directness"]
+      },
+      "30-39": {
+        "name": "Very Poor",
+        "criteria": {
+          "directness": "Barely related to question intent",
+          "specificity": "No concrete details",
+          "evidence_strength": "Insufficient context"
+        }
+      },
+      "20-29": {
+        "name": "Minimal",
+        "criteria": {
+          "directness": "Weak connection to question",
+          "evidence_strength": "Very limited information"
+        }
+      },
+      "10-19": {
+        "name": "Insufficient",
+        "criteria": {
+          "directness": "Questionable relevance"
+        }
+      }
+    },
+    "disqualifiers": {
+      "measurement_without_metric": {
+        "description": "Measurement question without specific metrics, KPIs, or quantifiable data",
+        "cap": 30,
+        "patterns": ["how do you measure", "what metrics", "track performance", "measure success"]
+      },
+      "policy_without_details": {
+        "description": "Policy/process question without named policies, procedures, or cadence",
+        "cap": 60,
+        "patterns": ["policy", "procedure", "process", "workflow", "governance"]
+      },
+      "ai_without_support": {
+        "description": "AI-related question without training, support mechanisms, or safeguards",
+        "cap": 50,
+        "patterns": ["artificial intelligence", "machine learning", "AI", "automated", "algorithm"]
+      },
+      "timeline_without_sla": {
+        "description": "Timeline question without SLA, specific timeframes, or historical data",
+        "cap": 70,
+        "patterns": ["how quickly", "how fast", "response time", "turnaround", "within"]
+      }
+    }
+  },
+  "sections": {
+    "discovery": {
+      "description": "Discovery call specific criteria adjustments",
+      "bands": {
+        "90-100": {
+          "criteria": {
+            "evidence_strength": "Multiple customer examples or detailed pain points",
+            "specificity": "Specific customer names, company sizes, or use cases mentioned"
+          }
+        }
+      }
+    },
+    "sales": {
+      "description": "Sales process specific criteria adjustments", 
+      "bands": {
+        "90-100": {
+          "criteria": {
+            "specificity": "Specific pricing, contract terms, or deal stages mentioned",
+            "repeatability": "Clear sales methodology or defined process steps"
+          }
+        }
+      }
+    },
+    "onboarding": {
+      "description": "Onboarding process specific criteria adjustments",
+      "bands": {
+        "90-100": {
+          "criteria": {
+            "repeatability": "Structured onboarding timeline with specific milestones",
+            "evidence_strength": "Multiple onboarding examples or success metrics"
+          }
+        }
+      }
+    }
+  },
+  "questions": {
+    "CUST_SEGMENT_01": {
+      "description": "Customer segmentation override",
+      "bands": {
+        "90-100": {
+          "criteria": {
+            "specificity": "Named customer segments with size/revenue details",
+            "evidence_strength": "Multiple segment examples with characteristics"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,173 @@
+Build a Node 20 + Express project titled: “Transcript → Answers (Plinko-style)”.
+
+## Goal
+I paste or upload transcripts from three calls (Discovery, Sales, Onboarding). The app extracts/drafts answers for a predefined question set and returns a table + downloadable JSON I can use for Step 4.
+
+## Stack & Conventions
+- Node 20, Express, EJS templates
+- ES Modules (`"type":"module"` in package.json)
+- Multer for `.txt` uploads
+- No CSS frameworks; clean inline styles
+- Port 8000, host 0.0.0.0
+
+## Data (important)
+I will upload:
+- `questions_by_code.json` (flat dict keyed by question code)
+- `questions_nested.json` (hierarchical, for reference)
+
+If I only have the CSV:
+- `Diagnostic Framework Scoring - Section Questions (1).csv`
+…then include a converter script to generate the two JSON files.
+
+### `questions_by_code.json` schema (target)
+{
+  "<QUESTION_CODE>": {
+    "pillar": string,
+    "sub_pillar": string,
+    "section_code": string,
+    "section": string,
+    "question": string,
+    "intent": string | null,
+    "sub_questions": string[],
+    "weight_percent": number | null  // from "Percentage" like "66.28%"
+  },
+  ...
+}
+
+## Project Structure
+- `index.mjs`                # Express app with routes
+- `extractors/simple.mjs`    # baseline keyword extractor
+- `extractors/llm.mjs`       # pluggable LLM extractor (stub + OpenAI path)
+- `llm_providers/openai.mjs` # wrapper reading OPENAI_API_KEY env
+- `data/questions_by_code.json` (placeholder; real file uploaded later)
+- `data/questions_nested.json` (placeholder; optional)
+- `scripts/convert_questions.mjs`  # CSV → JSON converter
+- `views/index.ejs`, `views/results.ejs`
+- `public/` (optional, empty)
+- `.env.example`
+- `README.md`
+- `package.json`
+
+## Dependencies
+- prod: express, ejs, multer
+- optional prod: openai (only if API key present), zod (for schema validation)
+- dev: nodemon
+
+## Routes & Behavior
+### GET `/`
+- If `data/questions_by_code.json` is missing or invalid, show a friendly alert with instructions to run the CSV converter.
+- Render a single-page form:
+  - Big `<textarea name="transcript_text">` for pasted text
+  - File input for `.txt` (`name="transcript_file"`)
+  - Checkbox `name="use_llm"` (“Use LLM extractor”)
+  - Submit → POST `/extract`
+- A small “How it works” card:
+  1) Loads questions JSON
+  2) Runs simple or LLM extractor
+  3) Returns table + downloadable JSON
+
+### POST `/extract`
+**Input**
+- `transcript_text` (string)
+- Optional `.txt` upload as `transcript_file`; append its UTF-8 contents to the pasted text
+- Checkbox `use_llm` (“on” when checked)
+
+**Processing**
+- If `use_llm` is checked and `OPENAI_API_KEY` exists, call `llm extractor`; otherwise use `simple extractor`.
+- Both extractors must return exactly:
+  [
+    {
+      "code": "<QUESTION_CODE>",
+      "question": "<Question text>",
+      "answer": "<short drafted answer or null>",
+      "evidence_snippets": ["<snippet>", ...],
+      "confidence": number  // 0.0–1.0
+    },
+    ...
+  ]
+
+**Output**
+- If `Accept: application/json` → return `{ "answers": [...] }`
+- Otherwise render `results.ejs` with:
+  - Table columns: Code | Question | Answer (draft) | Confidence
+  - Transcript length
+  - “Download JSON” button (client-side Blob to save the exact JSON)
+
+### GET `/healthz`
+- Return `{ ok: true }`
+
+## Simple Extractor (extractors/simple.mjs)
+- Inputs: `(transcriptText: string, questionsByCode: Record<string, Q>)`
+- Steps:
+  - Sentence split via regex: split on `[.!?]\s+` and also newlines; trim empty
+  - For each question:
+    - Build a lightweight keyword set from the question text:
+      - Lowercase, dedupe, words with length ≥ 5
+      - Remove a tiny stopword list: ["about","which","their","there","where","these","those","would","could","should","because","between","across","through","against","without","within"]
+      - Cap to first 5–8 tokens
+    - Find sentences containing ≥1 keyword (case-insensitive)
+    - Collect up to 3 evidence snippets (trim each to ~220 chars)
+    - Draft answer:
+      - If evidence: `"(auto-draft) Found related terms: <k1, k2, ...>"`
+      - Else `null`
+    - Confidence: `0.15` if any evidence else `0.0`
+- Return the full list aligned to every question code
+
+## LLM Extractor (extractors/llm.mjs)
+- If `process.env.OPENAI_API_KEY` is present, use OpenAI’s SDK through `llm_providers/openai.mjs`. Otherwise, gracefully fall back to `simple.mjs`.
+- Prompting guidance:
+  - Keep it compact (the question set is large). For each run, select a representative subset or batch questions (e.g., 30–50 at a time) based on keyword overlap with transcript. (Implementation can start simple: run top 30 keyword-overlap questions.)
+  - Ask for a JSON array with objects matching the exact output schema.
+  - Instruct: produce ≤2 sentence answers; include 1–2 verbatim snippets (preferably with speaker tags if present); provide confidence 0–1.
+- Parse model output defensively; if parsing fails, return simple extractor results.
+
+## CSV → JSON Converter (scripts/convert_questions.mjs)
+- CLI: `node scripts/convert_questions.mjs "<csvPath>"`
+- Read the CSV; columns match my file (Pillar, Sub Pillar, Section Code, Section, Question Code, Question, Intent of question, Sub-questions, Percentage, …)
+- Drop fully empty columns; trim strings
+- Parse "Percentage" like "66.28%" → `66.28` (number)
+- Build:
+  - `data/questions_by_code.json` (flat) exactly as schema above
+  - `data/questions_nested.json` grouped by Pillar → Sub Pillar → Section (with `code`, `name`, `questions[]`)
+- Print a short summary (#rows, #sections) on completion
+
+## Views (EJS)
+### `views/index.ejs`
+- Clean system fonts; simple card UI
+- Form fields as described
+- If missing/invalid questions JSON → show an alert box with instructions to run the converter
+
+### `views/results.ejs`
+- Table: Code | Question | Answer (draft) | Confidence
+- Show transcript length
+- “Download JSON” button that serializes the server data into a Blob and saves `answers.json`
+
+## package.json
+- Scripts:
+  - `"dev": "nodemon index.mjs"`
+  - `"start": "node index.mjs"`
+  - `"convert": "node scripts/convert_questions.mjs ./Diagnostic Framework Scoring - Section Questions (1).csv"`
+- Include `"type":"module"`
+
+## README.md
+- How to run:
+  1) `npm i`
+  2) If you have the CSV: `npm run convert` (or run the script directly with your path)
+  3) `npm run dev` (or `npm start`)
+  4) Open the Webview URL
+- How to enable the LLM path:
+  - Set `OPENAI_API_KEY` in Replit Secrets
+  - Re-run; check `/healthz` for `{ ok: true }`
+- Explain schema, endpoints, and fallback behavior
+
+## Acceptance Criteria
+- Visiting `/` shows the upload/paste form and a helpful message if questions JSON is missing.
+- Submitting text returns a results table and enables a working “Download JSON”.
+- `POST /extract` with `Accept: application/json` returns a machine-readable payload with the exact schema.
+- With no API key present, LLM path falls back to simple extractor without throwing.
+- Code is clean, commented, and easy to modify (clearly marked sections).
+
+## Nice-to-haves (if quick)
+- Basic input size guardrails (e.g., max ~1MB text)
+- Console logs for request timing and transcript length
+- A tiny validation step (zod) on the answers array

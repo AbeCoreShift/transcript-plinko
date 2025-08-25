@@ -1,0 +1,100 @@
+Project: Make extraction intent-aware with semantic retrieval + LLM reasoning (cross-call)
+Tech context: Node 20 + Express + EJS
+Existing files:
+
+extractors/simple.mjs (keyword fallback)
+
+extractors/llm.mjs (AI path)
+
+llm_providers/openai.mjs
+
+data/questions_by_code.json, data/questions_nested.json
+Do not break: current routes, views, or JSON shape; keep simple extractor as fallback.
+
+What to change / create
+Modify: extractors/llm.mjs → add semantic retrieval + reasoning pass, and return new fields.
+
+Light modify: extractors/simple.mjs → keep current behavior; no scoring changes required now.
+
+Modify: llm_providers/openai.mjs → expose helpers for embeddings + chat calls.
+
+Add: nlp/vector.mjs → chunking, embeddings, cosine similarity, intent filters.
+
+Add: nlp/aggregation.mjs → cross-call merge, dedupe, and final status logic.
+
+Pipeline (implement exactly)
+Chunk transcripts (all 3 calls): split into ~120–220-token, sentence-aligned chunks; keep {call_id, timestamp_hint, text}.
+
+Embed & cache: compute embeddings for all chunks once per run; store in memory.
+
+Build query per question: question + intent + sub-questions (concise).
+
+Semantic retrieve (top-K 6–8): cosine similarity across all calls, with a light keyword boost only to break ties.
+
+Intent filter: drop chunks with low intent alignment (e.g., similarity below threshold to intent-only query) to avoid off-topic evidence like finance lines or package catalogs.
+
+LLM reasoning: send to the model:
+
+the question text, intent, sub-questions
+
+the top-K filtered snippets labeled [<call_id> <timestamp>]
+
+instructions to decide:
+
+answered_status: "direct" | "partial" | "not_answered"
+
+answer: ≤2 sentences grounded only in snippets
+
+evidence_spans: 1–3 {call_id, timestamp, snippet}
+
+confidence: 0.00–1.00 based on intent relevance, directness, specificity
+
+Cross-call aggregation: if multiple calls contribute, union answered_in_calls; merge partials succinctly; resolve conflicts by preferring later calls unless earlier evidence is stronger.
+
+Output (additive): keep existing fields { code, question, answer, evidence_snippets, confidence } and add:
+
+answered_status
+
+answered_in_calls
+
+intent_used (short echo of the intent guiding the match)
+
+Scoring (model → numeric)
+Evidence strength & intent relevance: 0.0–0.4
+
+Directness (addresses the purpose): 0.0–0.3
+
+Specificity (numbers/%, $/NZ$, dates, policies): 0.0–0.3
+Sum to 0.0–1.0; round to 3 decimals. Treat low-signal, off-intent snippets as penalizing the confidence.
+
+Classification rules (must enforce)
+If snippets mention AI only tangentially (e.g., “some staff experimented with AI” with no support mechanism), return answered_status = "partial" and confidence ~0.35–0.55.
+
+If no snippet addresses the intent (support, training, safety, policy), return "not_answered" with confidence ≤0.20, even if “AI” appears as a keyword.
+
+If there is clear policy/training/support detail, return "direct" with confidence ≥0.65.
+
+Evidence quality guardrails
+Drop snippets that are off-topic by intent similarity (e.g., general finance lines, package lists).
+
+De-duplicate near-identical sentences.
+
+Cap evidence to 3 concise spans; include call IDs and timestamps.
+
+Never invent facts not present in snippets (reject/halt with not_answered if needed).
+
+Performance & fallback
+Must handle 500+ questions and up to 10 uploaded files.
+
+If embeddings/LLM unavailable, fall back to simple.mjs unchanged.
+
+No new UI required now; JSON includes new fields for later use.
+
+Acceptance criteria
+In cases like the screenshot, the AI question returns answered_status: "partial" (not “related”) with confidence ~0.3–0.5, and evidence shows only the AI-relevant line(s); unrelated lines (finance, packages) are filtered out.
+
+Direct/partial/not_answered appears in the JSON for each question, plus answered_in_calls.
+
+Confidence spans a wide range reflecting intent alignment, not keyword density.
+
+Existing results table renders; JSON export includes the new fields.

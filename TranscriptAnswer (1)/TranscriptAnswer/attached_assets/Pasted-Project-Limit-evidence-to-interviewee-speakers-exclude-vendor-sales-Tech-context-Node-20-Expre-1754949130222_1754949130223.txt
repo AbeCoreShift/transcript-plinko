@@ -1,0 +1,81 @@
+Project: Limit evidence to interviewee speakers (exclude vendor/sales)
+Tech context: Node 20 + Express + EJS
+Modify:
+
+nlp/vector.mjs (chunking: capture speaker + timestamp)
+
+extractors/simple.mjs (filter evidence by speaker allowlist)
+
+extractors/llm.mjs (filter retrieval + LLM evidence by speaker allowlist)
+Optional add: data/speaker_allowlist.json (config)
+
+Requirements
+Speaker allowlist (per call):
+
+Create a small config mapping call_id → allowed interviewee speakers (exact strings or regex).
+
+Example labels to allow (prospect side): CEO, COO, CFO, plus their first names (e.g., Olivia, James, Priya).
+
+Example labels to exclude (vendor side): AE, Account Executive, Sales, SE, Solutions Engineer, CSM, Customer Success, and their names.
+
+Chunking with speaker attribution:
+
+During sentence/segment chunking, parse speaker labels and attach metadata: { call_id, speaker_label, timestamp, text }.
+
+Handle common formats: "[00:12] CEO (Olivia): ...", "CEO: ...", "Olivia:", "AE (Liam): ...".
+
+If a line is missing a label but follows a clearly labeled speaker, inherit the last known speaker until another label appears (with a short safety window, e.g., next 2–3 lines).
+
+Filtering rule (hard):
+
+Exclude any chunk whose speaker_label does not match the allowlist for that call_id.
+
+If the speaker is unknown/ambiguous, default to exclude unless inherited speaker is allowlisted.
+
+Apply this filter before both:
+a) keyword/semantic retrieval, and
+b) selecting evidence for the LLM.
+
+Result: retrieval/search space only contains interviewee text.
+
+Extractor changes:
+
+simple.mjs: run keyword coverage and confidence scoring only over allowlisted chunks.
+
+llm.mjs: build top-K evidence only from allowlisted chunks; the LLM must receive snippets labeled with [call_id timestamp speaker] so we can audit that all evidence is interviewee-only.
+
+Intent guardrail (combine with speaker filter):
+
+Keep your existing intent similarity filter to drop off-topic lines (e.g., pricing/package lists) even if they’re spoken by the interviewee.
+
+Config & defaults:
+
+Add data/speaker_allowlist.json with entries like:
+
+json
+Copy
+Edit
+{
+  "Discovery": ["^CEO\\b", "^Olivia\\b"],
+  "Sales": ["^CEO\\b", "^COO\\b", "^CFO\\b", "^Olivia\\b", "^James\\b", "^Priya\\b"],
+  "Onboarding": ["^CEO\\b", "^COO\\b", "^CFO\\b", "^Olivia\\b", "^James\\b", "^Priya\\b"]
+}
+Treat patterns as case-insensitive; trim spaces and punctuation before matching.
+
+If the file is missing, use these defaults in code (but do not change routes/UI).
+
+Acceptance criteria
+Evidence shown in results (and in JSON) contains only interviewee speakers (CEO/COO/CFO names/roles). No AE/CSM/SE lines appear.
+
+Confidence and answered_status are computed only from interviewee chunks.
+
+In the earlier “AI support” example, any AE commentary is excluded; only the CEO/COO/CFO lines are considered.
+
+Works across all three calls with separate allowlists; cross-call aggregation still functions.
+
+If a transcript has no interviewee content for a question, the result is answered_status: "not_answered" with low confidence (≤ 0.20), even if vendor mentions relevant keywords.
+
+Performance & safety
+Filtering happens pre-retrieval to avoid wasting embedding/LLM budget on excluded speakers.
+
+Keep fallback: if LLM/embeddings are unavailable, the simple extractor still runs but over the filtered (interviewee-only) chunks.

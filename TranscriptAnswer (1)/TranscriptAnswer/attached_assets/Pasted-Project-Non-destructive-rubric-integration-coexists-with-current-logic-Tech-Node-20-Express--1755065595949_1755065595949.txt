@@ -1,0 +1,133 @@
+Project: Non‑destructive rubric integration (coexists with current logic)
+Tech: Node 20 + Express + EJS
+Never change: Routes structure, existing fields consumed by UI
+Keep working as-is: Your current AI path (semantic retrieval + LLM reasoning), semantic‑only fallback, and simple keyword fallback
+
+0) Add a feature flag (no behavior change by default)
+Env var: RUBRIC_ENABLED=false (default)
+
+Optional query/body toggle in /extract: rubric=on|off (overrides env)
+
+UI banner shows: “Scoring: Baseline” or “Scoring: Rubric+Baseline”
+
+1) Files to create (new)
+data/rubrics.json
+
+global 10→100 bands with plain-English criteria (directness, specificity, evidence strength, repeatability, disqualifiers)
+
+Optional sections and questions overrides (most specific wins)
+
+nlp/scorer.mjs
+
+Pure functions:
+
+selectActiveRubric(questionCode, sectionCode, rubricsJson)
+
+gradeWithRubric({question, intent, subQs, evidenceSnippets, answeredStatus}) -> { rubric_grade, breakdown }
+
+gradeToConfidence(rubric_grade) -> confidenceFloat (use the mapping you approved)
+
+No side effects; can be required from both AI and semantic‑only paths
+
+2) Safe hooks (modify—append only)
+extractors/llm.mjs
+
+After you already compute answered_status, answer, evidence_spans, and before you finalize confidence:
+
+If RUBRIC_ENABLED (or rubric=on), call selectActiveRubric(...) then gradeWithRubric(...) on the same evidence the LLM used.
+
+Map rubric_grade → confidence using gradeToConfidence.
+
+Do not delete your existing confidence; store both:
+
+confidence_baseline (your current AI confidence)
+
+confidence (final): if RUBRIC_STRICT=true, replace with rubric‑mapped; else average: final = 0.5*(baseline + rubricMapped)
+
+Add additive fields (no breaking changes):
+
+rubric_grade (10–100)
+
+breakdown (hits/misses per criterion)
+
+scoring_mode: "baseline"|"rubric"|"hybrid"
+
+extractors/simple.mjs (keyword fallback)
+
+Optional: if RUBRIC_ON_FALLBACK=true, pass its evidence to gradeWithRubric and remap confidence the same way. Otherwise, leave simple scores unchanged.
+
+nlp/aggregation.mjs (if present)
+
+Do not alter merge logic; only allow it to carry new fields (rubric_grade, breakdown, confidence_baseline, scoring_mode) forward.
+
+3) Semantic‑only path (no LLM)
+extractors/llm.mjs (or wherever you run semantic‑only):
+
+After similarity retrieval + heuristics produce answered_status and evidence, if RUBRIC_ENABLED, run gradeWithRubric(...) on those snippets.
+
+Set scoring_mode="rubric" (or "hybrid" if you keep your existing heuristic confidence and average them as above).
+
+Keep mode:"semantic_only" distinct from scoring_mode (AI/semantic refers to who answered; rubric/baseline refers to how scored).
+
+4) Config (additive, non-breaking)
+.env defaults (safe if missing):
+
+RUBRIC_ENABLED=false
+
+RUBRIC_STRICT=false // false = hybrid average, true = rubric replaces
+
+RUBRIC_ON_FALLBACK=false
+
+Request-time override (optional):
+
+Body/query: rubric=on|off, rubricStrict=true|false
+
+5) UI (optional—but helpful and non-breaking)
+views/results.ejs
+
+Small badge next to confidence: rubric_grade when RUBRIC_ENABLED
+
+Tooltip from breakdown (e.g., “Hit: specificity, repeatability; Miss: explicit metric”)
+
+Banner: “Extractor: AI / Semantic‑only / Keywords | Scoring: Baseline / Rubric / Hybrid”
+
+No column removals; all additions are optional display.
+
+6) Guardrails (live with rubric, but do not replace your classifiers)
+Keep your existing intent + speaker filters and answered_status rules.
+
+In gradeWithRubric, cap bands when essentials are missing (non-destructive caps):
+
+Measurement Q without a metric ⇒ cap ≤ 30
+
+Policy/process Q without named policy/cadence ⇒ cap ≤ 60
+
+AI‑safety Q without training/support ⇒ cap ≤ 50
+
+“How quickly…” without SLA or recent historical rate ⇒ cap ≤ 70
+
+These caps only apply when RUBRIC_ENABLED; your baseline remains untouched.
+
+7) Acceptance checks (to ensure nothing got overwritten)
+With RUBRIC_ENABLED=false, outputs are byte-for-byte identical to prior behavior.
+
+With RUBRIC_ENABLED=true and RUBRIC_STRICT=false, JSON contains:
+
+confidence_baseline (existing)
+
+rubric_grade (new)
+
+confidence (hybrid)
+
+breakdown (new)
+
+scoring_mode="hybrid"
+
+Toggling rubric=off in the request returns to old behavior instantly (no redeploy needed).
+
+When quota forces semantic‑only, rubric_grade still appears (if enabled), and keyword fallback remains unchanged unless RUBRIC_ON_FALLBACK=true.
+
+8) Rollback plan (instant)
+Set RUBRIC_ENABLED=false (or send rubric=off), restart—baseline behavior returns.
+
+No file deletions or renames; rubric module is additive and dormant when disabled.

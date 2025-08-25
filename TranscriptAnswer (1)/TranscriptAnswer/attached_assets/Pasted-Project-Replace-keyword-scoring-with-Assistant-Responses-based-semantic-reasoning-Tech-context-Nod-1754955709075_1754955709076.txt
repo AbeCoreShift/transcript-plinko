@@ -1,0 +1,102 @@
+Project: Replace keyword scoring with Assistant/Responses-based semantic reasoning
+Tech context: Node 20 + Express + EJS
+Files to modify: extractors/llm.mjs, llm_providers/openai.mjs
+Add: nlp/vector.mjs, nlp/aggregation.mjs
+Do not change: Routes, views, or extractors/simple.mjs (keep as emergency fallback)
+
+Objectives
+
+Use embeddings to retrieve top-K interviewee-only snippets for each question (text-embedding-3-large). 
+OpenAI Platform
+
+Call OpenAI Assistant/Responses to reason over: question + intent + sub-questions + evidence, then return answered_status (direct/partial/not_answered), a concise answer, evidence_spans, and confidence (0–1). 
+OpenAI Platform
+
+Enforce structured output with a JSON Schema so the model’s reply is deterministic (no free-form text). 
+OpenAI
+OpenAI Platform
+
+Keep our speaker allowlist filter (interviewee-only) and cross-call aggregation.
+
+Assistant/Responses behavior (must implement)
+
+System instructions: “You map transcript evidence to diagnostic questions. Prioritize the intent. Use only provided snippets. If evidence is insufficient, return not_answered with low confidence.”
+
+Tools:
+
+Embeddings retrieval (our code)
+
+(Optional) Code Interpreter for heavier analysis later; leave OFF by default. 
+OpenAI Platform
++1
+
+Structured output schema fields:
+
+answered_status: "direct" | "partial" | "not_answered"
+
+answer: string (≤ 2 sentences, grounded only in evidence)
+
+evidence_spans: array of {call_id, timestamp, snippet} (1–3 items)
+
+answered_in_calls: string[]
+
+confidence: number (0.00–1.00)
+
+Retrieval pipeline
+
+Chunk all three calls into 120–220-token, sentence-aligned chunks with {call_id, speaker, timestamp, text}.
+
+Filter by speaker allowlist (CEO/COO/CFO names/roles only).
+
+Embed all chunks once per run; cache in memory.
+
+Build the query per question = question + intent + sub-questions.
+
+Cosine similarity to fetch top-K (6–8) interviewee chunks; apply an intent similarity threshold to drop off-topic snippets.
+
+Send question/intent/sub-Qs + labeled snippets to Assistant/Responses with structured outputs enabled. 
+OpenAI
+
+Scoring rules (model → numeric)
+
+Evidence & intent relevance: 0.0–0.4
+
+Directness (addresses the purpose): 0.0–0.3
+
+Specificity (numbers, %, $, dates, policies): 0.0–0.3
+
+Sum = confidence (0–1), 3-decimals. (These map to the model’s reasoning, not keyword counts.)
+
+Classification guardrails
+
+Mentions of “AI” without support mechanisms ⇒ partial, confidence ≈ 0.35–0.55.
+
+No metric names in “How do you measure…?” ⇒ not_answered or partial with low confidence (≤ 0.30).
+
+Clear policy/training/metrics with specifics ⇒ direct, confidence ≥ 0.65.
+
+Fallback behavior
+
+If API key missing/invalid, or quota exceeded, show “AI unavailable” banner and reason; keep semantic-only retrieval mode (no chat) as secondary fallback before keywords.
+
+Semantic-only mode classifies via similarity + directness markers; still interviewee-only.
+
+Acceptance criteria
+
+Results JSON now includes answered_status, answered_in_calls, confidence (0–1), and evidence_spans (all grounded).
+
+Obvious keyword traps (e.g., “AI” mentioned but no support) are partial or not_answered with appropriate confidence.
+
+Off-speaker lines (AE/CSM) never appear in evidence.
+
+Structured outputs consistently validate against the schema. 
+OpenAI
+
+Notes for the implementer
+
+Prefer Responses/Assistants with structured outputs for the reasoning step; keep embeddings via text-embedding-3-large. 
+OpenAI Platform
++1
+OpenAI
+
+If you decide to target the new Responses API directly (future-proofing), keep the same schema and flow; developer news indicates Assistants will be phased out later. 

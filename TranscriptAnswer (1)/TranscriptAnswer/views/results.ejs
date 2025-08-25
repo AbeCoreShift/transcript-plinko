@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Extraction Results - Transcript Answers</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f7fa;
+            color: #2d3748;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .header {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+        
+        h1 {
+            color: #1a202c;
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+        
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        
+        .summary-item {
+            background: #f7fafc;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .summary-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #3182ce;
+        }
+        
+        .summary-label {
+            font-size: 0.9rem;
+            color: #718096;
+            margin-top: 4px;
+        }
+        
+        .actions {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: background-color 0.2s;
+        }
+        
+        .btn-primary {
+            background: #3182ce;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #2c5aa0;
+        }
+        
+        .btn-secondary {
+            background: #e2e8f0;
+            color: #2d3748;
+        }
+        
+        .btn-secondary:hover {
+            background: #cbd5e0;
+        }
+        
+        .extractor-banner {
+            background: #e6fffa;
+            border: 1px solid #38b2ac;
+            color: #234e52;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-weight: 600;
+            text-align: center;
+        }
+        
+        .extractor-banner.fallback {
+            background: #fef5e7;
+            border: 1px solid #ed8936;
+            color: #744210;
+        }
+        
+        .rubric-badge {
+            background: #e6fffa;
+            border: 1px solid #38b2ac;
+            color: #234e52;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            margin-left: 8px;
+            font-weight: 600;
+        }
+        
+        .breakdown-tooltip {
+            font-size: 0.75rem;
+            color: #718096;
+            margin-top: 2px;
+        }
+        
+        .fallback-alert {
+            background: #fed7d7;
+            border: 1px solid #feb2b2;
+            color: #c53030;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+        }
+        
+        .fallback-alert-title {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        
+        .results-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        
+        .results-header {
+            background: #f7fafc;
+            padding: 16px 20px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        .results-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #1a202c;
+        }
+        
+        .table-wrapper {
+            overflow-x: auto;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th, td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        th {
+            background: #f7fafc;
+            font-weight: 600;
+            color: #2d3748;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        
+        tr:hover {
+            background: #f7fafc;
+        }
+        
+        .code-cell {
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #3182ce;
+            min-width: 80px;
+        }
+        
+        .question-cell {
+            max-width: 400px;
+            line-height: 1.5;
+        }
+        
+        .answer-cell {
+            max-width: 300px;
+            line-height: 1.4;
+        }
+        
+        .answer-draft {
+            color: #2d3748;
+            font-style: italic;
+        }
+        
+        .answer-null {
+            color: #a0aec0;
+        }
+        
+        .confidence-cell {
+            text-align: center;
+            min-width: 100px;
+        }
+        
+        .confidence-bar {
+            width: 60px;
+            height: 6px;
+            background: #e2e8f0;
+            border-radius: 3px;
+            overflow: hidden;
+            margin: 4px auto;
+        }
+        
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #f56565, #ed8936, #38a169);
+            transition: width 0.3s ease;
+        }
+        
+        .evidence-toggle {
+            background: none;
+            border: none;
+            color: #3182ce;
+            cursor: pointer;
+            font-size: 0.8rem;
+            margin-top: 4px;
+        }
+        
+        .evidence-toggle:hover {
+            text-decoration: underline;
+        }
+        
+        .evidence-snippets {
+            display: none;
+            background: #f7fafc;
+            padding: 8px;
+            margin-top: 8px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            line-height: 1.4;
+        }
+        
+        .evidence-snippets.show {
+            display: block;
+        }
+        
+        .evidence-snippet {
+            margin-bottom: 4px;
+            padding: 4px 8px;
+            background: white;
+            border-radius: 3px;
+            border-left: 3px solid #3182ce;
+        }
+        
+        .filter-bar {
+            padding: 16px 20px;
+            border-bottom: 1px solid #e2e8f0;
+            background: #f7fafc;
+        }
+        
+        .filter-group {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        .filter-input {
+            padding: 6px 12px;
+            border: 1px solid #cbd5e0;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        
+        .filter-select {
+            padding: 6px 12px;
+            border: 1px solid #cbd5e0;
+            border-radius: 6px;
+            font-size: 14px;
+            background: white;
+        }
+        
+        .stats-text {
+            color: #718096;
+            font-size: 0.9rem;
+            margin-left: auto;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .summary-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .actions {
+                flex-direction: column;
+            }
+            
+            th, td {
+                padding: 8px 12px;
+            }
+            
+            .question-cell, .answer-cell {
+                max-width: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Extraction Results</h1>
+            
+            <div class="summary-grid">
+                <div class="summary-item">
+                    <div class="summary-value"><%= answers.length %></div>
+                    <div class="summary-label">Total Questions</div>
+                </div>
+                <div class="summary-item">
+                    <div class="summary-value"><%= answers.filter(a => a.answer !== null).length %></div>
+                    <div class="summary-label">Answers Found</div>
+                </div>
+                <div class="summary-item">
+                    <div class="summary-value"><%= Math.round(transcriptLength / 1000) %>K</div>
+                    <div class="summary-label">Transcript Chars</div>
+                </div>
+                <div class="summary-item">
+                    <div class="summary-value"><%= processingTime %>ms</div>
+                    <div class="summary-label">Processing Time</div>
+                </div>
+                <div class="summary-item">
+                    <div class="summary-value"><%= extractorUsed %></div>
+                    <div class="summary-label">Extractor Used</div>
+                </div>
+                <% if (filesCount > 0) { %>
+                <div class="summary-item">
+                    <div class="summary-value"><%= filesCount %></div>
+                    <div class="summary-label">Files Processed</div>
+                </div>
+                <% } %>
+            </div>
+            
+            <div class="actions">
+                <button onclick="downloadJSON()" class="btn btn-primary">
+                    📥 Download JSON
+                </button>
+                <a href="/" class="btn btn-secondary">
+                    ← Process Another
+                </a>
+            </div>
+        </div>
+        
+        <!-- Extractor Mode Banner -->
+        <div class="extractor-banner <%= fallbackReason ? 'fallback' : '' %>">
+            Extractor: <%= extractorUsed %>
+            <% 
+            // Determine scoring mode from first answer with rubric data
+            const hasRubricAnswers = answers.some(a => a.scoring_mode);
+            const scoringMode = hasRubricAnswers ? 
+              (answers.find(a => a.scoring_mode)?.scoring_mode || 'baseline') : 'baseline';
+            %>
+            <% if (hasRubricAnswers) { %>
+                | Scoring: 
+                <% if (scoringMode === 'rubric') { %>
+                    Rubric Only
+                <% } else if (scoringMode === 'hybrid') { %>
+                    Rubric+Baseline
+                <% } else { %>
+                    Baseline
+                <% } %>
+            <% } else { %>
+                | Scoring: Baseline
+            <% } %>
+        </div>
+        
+        <!-- Fallback Alert -->
+        <% if (fallbackReason) { %>
+        <div class="fallback-alert">
+            <div class="fallback-alert-title">AI Extractor Unavailable</div>
+            <% if (fallbackReason === 'no_api_key') { %>
+                No OpenAI API key configured. Using keyword-based extraction.
+            <% } else if (fallbackReason === 'rate_limited') { %>
+                OpenAI API quota exceeded. Falling back to keyword extraction.
+            <% } else if (fallbackReason === 'timeout') { %>
+                AI service timeout. Using keyword extraction as fallback.
+            <% } else if (fallbackReason === 'zero_evidence_after_filters') { %>
+                Insufficient evidence after speaker filtering. Using keyword extraction.
+            <% } else { %>
+                AI extraction failed (<%=fallbackReason%>). Using keyword extraction as fallback.
+            <% } %>
+        </div>
+        <% } %>
+        
+        <div class="results-container">
+            <div class="results-header">
+                <div class="results-title">Extracted Answers</div>
+            </div>
+            
+            <div class="filter-bar">
+                <div class="filter-group">
+                    <input 
+                        type="text" 
+                        id="searchFilter" 
+                        placeholder="Search questions or answers..." 
+                        class="filter-input"
+                        style="flex: 1; min-width: 200px;"
+                    >
+                    <select id="confidenceFilter" class="filter-select">
+                        <option value="">All Confidence</option>
+                        <option value="high">High (>0.7)</option>
+                        <option value="medium">Medium (0.3-0.7)</option>
+                        <option value="low">Low (0.1-0.3)</option>
+                        <option value="none">No Answer (0)</option>
+                    </select>
+                    <select id="answerFilter" class="filter-select">
+                        <option value="">All Results</option>
+                        <option value="answered">With Answers</option>
+                        <option value="unanswered">No Answers</option>
+                    </select>
+                    <span class="stats-text" id="filterStats">
+                        Showing <span id="visibleCount"><%= answers.length %></span> of <%= answers.length %>
+                    </span>
+                </div>
+            </div>
+            
+            <div class="table-wrapper">
+                <table id="resultsTable">
+                    <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Question</th>
+                            <th>Answer (Draft)</th>
+                            <th>Confidence</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% answers.forEach((answer, index) => { %>
+                        <tr class="result-row" data-confidence="<%= answer.confidence %>">
+                            <td class="code-cell"><%= answer.code %></td>
+                            <td class="question-cell">
+                                <%= answer.question %>
+                                <% if (answer.evidence_snippets && answer.evidence_snippets.length > 0) { %>
+                                <button class="evidence-toggle" onclick="toggleEvidence(<%= index %>)">
+                                    View Evidence (<%= answer.evidence_snippets.length %>)
+                                </button>
+                                <div class="evidence-snippets" id="evidence-<%= index %>">
+                                    <% answer.evidence_snippets.forEach(snippet => { %>
+                                    <div class="evidence-snippet">
+                                        <% if (typeof snippet === 'object') { %>
+                                            <strong>[<%= snippet.call_id || 'Unknown' %><% if (snippet.timestamp) { %> - <%= snippet.timestamp %><% } %>]</strong><br>
+                                            <%= snippet.text || snippet.snippet || snippet %>
+                                        <% } else { %>
+                                            <%= snippet %>
+                                        <% } %>
+                                    </div>
+                                    <% }) %>
+                                </div>
+                                <% } %>
+                            </td>
+                            <td class="answer-cell">
+                                <% if (answer.answer && typeof answer.answer === 'string') { %>
+                                <span class="answer-draft"><%= answer.answer %></span>
+                                <% } else if (answer.answer && typeof answer.answer === 'object') { %>
+                                <span class="answer-draft"><%= JSON.stringify(answer.answer) %></span>
+                                <% } else { %>
+                                <span class="answer-null">No relevant information found</span>
+                                <% } %>
+                            </td>
+                            <td class="confidence-cell">
+                                <strong><%= Math.round(answer.confidence * 100) %>%</strong>
+                                <% if (answer.rubric_grade) { %>
+                                    <span class="rubric-badge" title="Rubric Grade: <%= answer.rubric_grade %>/100">
+                                        <%= answer.rubric_grade %>
+                                    </span>
+                                <% } %>
+                                <div class="confidence-bar">
+                                    <div class="confidence-fill" style="width: <%= answer.confidence * 100 %>%"></div>
+                                </div>
+                                <% if (answer.breakdown) { %>
+                                    <div class="breakdown-tooltip" title="<%= Object.entries(answer.breakdown).filter(([k,v]) => k !== 'disqualifiers' && v).map(([k]) => k).join(', ') %>">
+                                        <small>✓ <%= Object.entries(answer.breakdown).filter(([k,v]) => k !== 'disqualifiers' && v).length %> criteria</small>
+                                    </div>
+                                <% } %>
+                            </td>
+                        </tr>
+                        <% }) %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Store the answers data for JSON download
+        const answersData = <%- JSON.stringify(answers) %>;
+        
+        // Download JSON functionality
+        function downloadJSON() {
+            const dataStr = JSON.stringify(answersData, null, 2);
+            const dataBlob = new Blob([dataStr], {type: 'application/json'});
+            
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(dataBlob);
+            link.download = `transcript-answers-${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+        
+        // Toggle evidence snippets
+        function toggleEvidence(index) {
+            const evidenceEl = document.getElementById(`evidence-${index}`);
+            evidenceEl.classList.toggle('show');
+        }
+        
+        // Filter functionality
+        const searchFilter = document.getElementById('searchFilter');
+        const confidenceFilter = document.getElementById('confidenceFilter');
+        const answerFilter = document.getElementById('answerFilter');
+        const visibleCount = document.getElementById('visibleCount');
+        
+        function applyFilters() {
+            const searchTerm = searchFilter.value.toLowerCase();
+            const confidenceLevel = confidenceFilter.value;
+            const answerType = answerFilter.value;
+            
+            const rows = document.querySelectorAll('.result-row');
+            let visible = 0;
+            
+            rows.forEach(row => {
+                let show = true;
+                
+                // Search filter
+                if (searchTerm) {
+                    const text = row.textContent.toLowerCase();
+                    show = show && text.includes(searchTerm);
+                }
+                
+                // Confidence filter
+                if (confidenceLevel) {
+                    const confidence = parseFloat(row.dataset.confidence);
+                    switch(confidenceLevel) {
+                        case 'high':
+                            show = show && confidence > 0.7;
+                            break;
+                        case 'medium':
+                            show = show && confidence >= 0.3 && confidence <= 0.7;
+                            break;
+                        case 'low':
+                            show = show && confidence > 0 && confidence < 0.3;
+                            break;
+                        case 'none':
+                            show = show && confidence === 0;
+                            break;
+                    }
+                }
+                
+                // Answer filter
+                if (answerType) {
+                    const hasAnswer = !row.querySelector('.answer-null');
+                    switch(answerType) {
+                        case 'answered':
+                            show = show && hasAnswer;
+                            break;
+                        case 'unanswered':
+                            show = show && !hasAnswer;
+                            break;
+                    }
+                }
+                
+                row.style.display = show ? '' : 'none';
+                if (show) visible++;
+            });
+            
+            visibleCount.textContent = visible;
+        }
+        
+        // Attach filter event listeners
+        searchFilter.addEventListener('input', applyFilters);
+        confidenceFilter.addEventListener('change', applyFilters);
+        answerFilter.addEventListener('change', applyFilters);
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey || e.metaKey) {
+                switch(e.key) {
+                    case 's':
+                        e.preventDefault();
+                        downloadJSON();
+                        break;
+                    case 'f':
+                        e.preventDefault();
+                        searchFilter.focus();
+                        break;
+                }
+            }
+        });
+        
+        console.log('📊 Results loaded:', answersData.length, 'questions processed');
+    </script>
+</body>
+</html>
